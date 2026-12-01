@@ -1142,6 +1142,10 @@ function onData(d,url,sheet){
   raw=d.stores;labels=d.dayLabels||[];totalDays=d.totalDaysInMonth||30;
   sanitizeTargets(raw);         // guard against garbage/#REF! targets (e.g. broken JUN sheet)
   activeURL=url;activeSheet=sheet;showInfo('','');
+  // Mis-read guard: if most stores show impossible numbers (bills > sales, conversion > 100%), the sheet's
+  // header rows have probably moved (e.g. the tab was sorted) and the columns are being read one off.
+  var misread=raw.filter(function(s){return (s.convActual||0)>100||(s.mtdBills>0&&s.mtdSales<s.mtdBills);}).length;
+  if(misread>raw.length/2)showInfo('⚠ '+sheet+' looks mis-read: '+misread+' of '+raw.length+' stores show impossible numbers (bills above sales or conversion over 100%). The sheet\'s header rows have probably moved, for example after sorting. Check that row 2 of the '+sheet+' tab has the "Sales Target … SALES (₹) | BILLS | SOLD QTY | WALK INS" headers.','err');
   monthCache[sheet]=d.stores;   // cache for multi-month Summary combine
   buildFilters(d.sheets);applyFilter();  // applyFilter calls renderAll which refreshes ALL tabs
   fetchCombineMonths();         // load any other checked months in the background

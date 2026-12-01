@@ -99,7 +99,24 @@ function getMonthly(monthName) {
   }
   if (headerRowIdx < 0) headerRowIdx = 3; // fallback default
 
-  var firstDataRow = headerRowIdx + 2; // skip header + sub-header
+  // The sub-header ("Sales Target ... SALES (₹) | BILLS | SOLD QTY | WALK INS") normally sits right
+  // under the header, but sorting the sheet can move it (NOV was sorted and it landed at the bottom).
+  // Find it wherever it is; store rows are picked by their S.No below, so row order doesn't matter.
+  function isSubHdr(rw) {
+    for (var k = 0; k < (rw || []).length; k++) {
+      var t = String(rw[k] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      if (t.indexOf('SALES') === 0 && t.indexOf('(') !== -1) return true;
+    }
+    return false;
+  }
+  var subHdrIdx = headerRowIdx + 1;
+  if (!isSubHdr(allData[subHdrIdx])) {
+    for (var rs = 0; rs < allData.length; rs++) {
+      if (rs !== headerRowIdx && isSubHdr(allData[rs])) { subHdrIdx = rs; break; }
+    }
+    Logger.log(monthName + ': sub-header found at row ' + (subHdrIdx + 1));
+  }
+  var firstDataRow = headerRowIdx + 1;
   var headerRow    = allData[headerRowIdx] || [];
 
   // ── Find day columns ──
@@ -120,7 +137,7 @@ function getMonthly(monthName) {
   // "Jul-1" text, so Method 1 finds nothing. Detect the per-day SALES columns from the
   // SUB-HEADER row instead — every day block starts with a "SALES (₹)" cell.
   if (dayLabels.length === 0) {
-    var subHdr = allData[headerRowIdx + 1] || [];
+    var subHdr = allData[subHdrIdx] || [];
     for (var cs = 0; cs < subHdr.length; cs++) {
       var sv = String(subHdr[cs] || '').replace(/\s+/g, ' ').toUpperCase();
       if (sv.indexOf('SALES') !== -1 && sv.indexOf('(') !== -1) dayStartCols.push(cs);
@@ -147,7 +164,7 @@ function getMonthly(monthName) {
   // JUN layout: Sales Target|Bill Target|Conversion Target|ABV Target|Walk-ins Target|UPT Target (cols 4-9)
   // Reading fixed positions breaks when a column (e.g. "Bill Target") is inserted,
   // so map each target to the column whose sub-header label matches.
-  var subHeader  = allData[headerRowIdx + 1] || [];
+  var subHeader  = allData[subHdrIdx] || [];
   var firstDayCol = dayStartCols.length ? dayStartCols[0] : 9;
   function findTgtCol(rx, fallback) {
     for (var c = 4; c < firstDayCol; c++) {
