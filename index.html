@@ -194,6 +194,13 @@ tr:last-child td { border-bottom: none; }
 tr:hover td { background: var(--surface2); }
 tr.rr td { background: var(--red-bg); }
 tr.rr:hover td { background: #fee2e2; }
+/* Conversion rows: below target = red, below 85% of target = dark red (immediate focus) */
+tr.cv-low td { background: #fecaca; }
+tr.cv-low:hover td { background: #fca5a5; }
+tr.cv-crit td { background: #991b1b; }
+tr.cv-crit:hover td { background: #7f1d1d; }
+tr.cv-crit td, tr.cv-crit td * { color: #fff !important; }
+.cv-key { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:middle; margin:0 3px 0 8px; }
 tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid var(--border2); color: var(--text); }
 
 /* ═══ VALUE COLORS ═══ */
@@ -352,7 +359,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
     <th onclick="srt('t-cm',0)">CM</th><th class="r" onclick="srt('t-cm',1)">Target</th><th class="r" onclick="srt('t-cm',2)">MTD Sales</th><th class="r" onclick="srt('t-cm',3)">Ach%</th><th class="r" onclick="srt('t-cm',4)">Proj</th><th class="r" onclick="srt('t-cm',5)">Proj%</th><th class="r" onclick="srt('t-cm',6)">Walk-ins</th><th class="r" onclick="srt('t-cm',7)">W-ins Tgt</th><th class="r" onclick="srt('t-cm',8)">W-ins Proj</th><th class="r" onclick="srt('t-cm',9)">W-ins Proj%</th><th class="r" onclick="srt('t-cm',10)">Conv%</th><th class="r" onclick="srt('t-cm',11)">Conv Tgt</th><th class="r" onclick="srt('t-cm',12)">Conv Proj%</th><th class="r" onclick="srt('t-cm',13)">ABV</th><th class="r" onclick="srt('t-cm',14)">ABV Tgt</th><th class="r" onclick="srt('t-cm',15)">UPT</th><th class="r" onclick="srt('t-cm',16)">UPT Tgt</th>
   </tr></thead><tbody id="b-cm"></tbody></table></div>
 
-  <div class="sh"><span class="sh-t">Store-wise KPIs</span><div class="sh-l"></div><button class="dl" onclick="dlT('t-store','Store')">&#8595; CSV</button></div>
+  <div class="sh"><span class="sh-t">Store-wise KPIs <span id="cv-key-store"></span></span><div class="sh-l"></div><button class="dl" onclick="dlT('t-store','Store')">&#8595; CSV</button></div>
   <div class="tw"><table id="t-store"><thead><tr>
     <th onclick="srt('t-store',0)">Store</th><th onclick="srt('t-store',1)">RM</th><th onclick="srt('t-store',2)">CM</th><th class="r" onclick="srt('t-store',3)">Target</th><th class="r" onclick="srt('t-store',4)">MTD</th><th class="r" onclick="srt('t-store',5)">Ach%</th><th class="r" onclick="srt('t-store',6)">Proj</th><th class="r" onclick="srt('t-store',7)">Proj%</th><th class="r" onclick="srt('t-store',8)">W-ins</th><th class="r" onclick="srt('t-store',9)">W-ins Tgt</th><th class="r" onclick="srt('t-store',10)">W-ins Proj</th><th class="r" onclick="srt('t-store',11)">W-ins Proj%</th><th class="r" onclick="srt('t-store',12)">W-in%</th><th class="r" onclick="srt('t-store',13)">Conv%</th><th class="r" onclick="srt('t-store',14)">Conv Tgt</th><th class="r" onclick="srt('t-store',15)">Conv Proj%</th><th class="r" onclick="srt('t-store',16)">ABV</th><th class="r" onclick="srt('t-store',17)">ABV Tgt</th><th class="r" onclick="srt('t-store',18)">UPT</th><th class="r" onclick="srt('t-store',19)">UPT Tgt</th><th class="r" onclick="srt('t-store',20)">Needed/day</th>
   </tr></thead><tbody id="b-store"></tbody></table></div>
@@ -422,7 +429,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
 
 <!-- MTD -->
 <div class="panel" id="panel-mtd">
-  <div class="sh"><span class="sh-t">MTD — All KPIs</span><div class="sh-l"></div><button class="dl" onclick="dlT('t-mtd','MTD')">&#8595; CSV</button></div>
+  <div class="sh"><span class="sh-t">MTD — All KPIs <span id="cv-key-mtd"></span></span><div class="sh-l"></div><button class="dl" onclick="dlT('t-mtd','MTD')">&#8595; CSV</button></div>
   <div class="tw"><table id="t-mtd"><thead><tr>
     <th onclick="srt('t-mtd',0)">Store</th><th onclick="srt('t-mtd',1)">RM</th><th onclick="srt('t-mtd',2)">CM</th><th class="r" onclick="srt('t-mtd',3)">Sales Tgt</th><th class="r" onclick="srt('t-mtd',4)">MTD</th><th class="r" onclick="srt('t-mtd',5)">Ach%</th><th class="r" onclick="srt('t-mtd',6)">Bills</th><th class="r" onclick="srt('t-mtd',7)">Bills Tgt</th><th class="r" onclick="srt('t-mtd',8)">Bills%</th><th class="r" onclick="srt('t-mtd',9)">Walk-ins</th><th class="r" onclick="srt('t-mtd',10)">W-in Tgt</th><th class="r" onclick="srt('t-mtd',11)">W-in%</th><th class="r" onclick="srt('t-mtd',12)">Conv%</th><th class="r" onclick="srt('t-mtd',13)">Conv Tgt</th><th class="r" onclick="srt('t-mtd',14)">ABV</th><th class="r" onclick="srt('t-mtd',15)">ABV Tgt</th><th class="r" onclick="srt('t-mtd',16)">UPT</th><th class="r" onclick="srt('t-mtd',17)">UPT Tgt</th><th class="r" onclick="srt('t-mtd',18)">Sold Qty</th><th class="r" onclick="srt('t-mtd',19)">Needed/day</th>
   </tr></thead><tbody id="b-mtd"></tbody></table></div>
@@ -1635,8 +1642,19 @@ function filterBy(key,val){var id=key==='rm'?'sel-rm':'sel-cm';var el=document.g
 // ═══════════════════════════════════════════
 // STORE TABLE
 // ═══════════════════════════════════════════
+// Store's average conversion for the period: bills ÷ walk-ins, counting only days walk-ins were entered
+function storeConvAvg(s){
+  var dw=s.dayWalkIns,db=s.dayBills,b=0,w=0;
+  if(dw&&db){for(var i=0;i<dw.length;i++){if(dw[i]){w+=dw[i];b+=db[i]||0;}}}
+  else{w=s.mtdWalkIns||0;b=s.mtdBills||0;}
+  return w?Math.round(b/w*1000)/10:null;
+}
+var CONV_FOCUS=0.85;   // below 85% of the conversion target = immediate focus (same cut-off as KPI Alerts)
+function convCls(conv,tgt){if(conv==null||!(tgt>0&&tgt<=100))return '';return conv<tgt*CONV_FOCUS?'cv-crit':conv<tgt?'cv-low':'';}
+function convKey(){return '<span style="font-size:10px;color:var(--text2);font-weight:400;text-transform:none;letter-spacing:0;"><span class="cv-key" style="background:#fecaca;"></span>conversion below target<span class="cv-key" style="background:#991b1b;"></span>below '+Math.round(CONV_FOCUS*100)+'% of target — immediate focus</span>';}
 function renderStores(){
   var f=[...ovStores()].sort(function(a,b){return(b.target||0)-(a.target||0);});   // biggest target first
+  var ck=document.getElementById('cv-key-store');if(ck)ck.innerHTML=convKey();
   var dL=Math.max(0,totalDays-(f[0]&&f[0].daysCount||0));
   var totT=0,totS=0,totP=0;f.forEach(function(s){totT+=s.target;totS+=s.mtdSales;totP+=s.projectedTotal||0;});
   document.getElementById('b-store').innerHTML=f.map(function(s){
@@ -1644,7 +1662,8 @@ function renderStores(){
     var ap=s.pct||0,tp=s.trendingPct||0;
     var wP=kt.walkIns&&tr2.walkIns?tr2.walkIns.pct:null;
     var wproj=s.daysCount?Math.round(s.mtdWalkIns/s.daysCount*totalDays):0;
-    var cP=kt.conversion&&s.convActual?Math.round(s.convActual/kt.conversion*100):null;
+    var cAvg=storeConvAvg(s);
+    var cP=kt.conversion&&cAvg?Math.round(cAvg/kt.conversion*100):null;
     var bproj=s.daysCount?Math.round(s.mtdBills/s.daysCount*totalDays):0;
     var cpp=(kt.conversion>0&&kt.conversion<=100&&wproj)?Math.round(bproj/wproj*100/kt.conversion*100):null;   // projected conv vs target
     var aP=kt.abv&&s.abv?Math.round(s.abv/kt.abv*100):null;
@@ -1652,12 +1671,12 @@ function renderStores(){
     var gap=Math.max(0,s.target-s.mtdSales);
     var needed=dL>0?Math.round(gap/dL):0,daily=s.daysCount>0?Math.round(s.mtdSales/s.daysCount):0;
     var nc=needed>daily*1.5?'rv':needed>daily*1.1?'av':'gv';
-    return'<tr class="'+(tp<100?'rr':'')+'" style="cursor:pointer;" onclick="openDrill(\''+s.code+'\')">'+
+    return'<tr class="'+convCls(cAvg,kt.conversion)+'" style="cursor:pointer;" onclick="openDrill(\''+s.code+'\')">'+
       '<td style="font-weight:700;color:#3b82f6;">'+s.code+'</td><td>'+s.rm+'</td><td>'+s.cm+'</td>'+
       '<td class="r">'+(s.noTarget?'—':L(s.target))+'</td><td class="r" style="font-weight:600;">'+L(s.mtdSales)+'</td><td class="r '+(s.noTarget?'':pc(ap))+'">'+(s.noTarget?'—':ap+'%')+'</td>'+
       '<td class="r">'+(s.noTarget?'—':L(s.projectedTotal))+'</td><td class="r '+(s.noTarget?'':pc(tp))+'">'+(s.noTarget?'—':tp+'%')+'</td>'+
       '<td class="r">'+N(s.mtdWalkIns)+'</td><td class="r" style="color:#9ca3af;">'+(kt.walkIns?N(kt.walkIns):'—')+'</td><td class="r">'+N(wproj)+'</td><td class="r '+(kt.walkIns?pc(Math.round(wproj/kt.walkIns*100)):'')+'">'+(kt.walkIns?Math.round(wproj/kt.walkIns*100)+'%':'—')+'</td><td class="r '+(wP!==null?pc(wP):'')+'">'+( wP!==null?wP+'%':'—')+'</td>'+
-      '<td class="r '+(cP!==null?pc(cP):'')+'">'+( s.convActual||0)+'%</td><td class="r" style="color:#9ca3af;">'+convTgt(kt.conversion)+'</td><td class="r '+(cpp!==null?pc(cpp):'')+'">'+(cpp!==null?cpp+'%':'—')+'</td>'+
+      '<td class="r '+(cP!==null?pc(cP):'')+'">'+(cAvg==null?'—':cAvg+'%')+'</td><td class="r" style="color:#9ca3af;">'+convTgt(kt.conversion)+'</td><td class="r '+(cpp!==null?pc(cpp):'')+'">'+(cpp!==null?cpp+'%':'—')+'</td>'+
       '<td class="r '+(aP!==null?pc(aP):'')+'">'+LA(s.abv||0)+'</td><td class="r" style="color:#9ca3af;">'+(kt.abv?LA(kt.abv):'—')+'</td>'+
       '<td class="r '+(uP!==null?pc(uP):'')+'">'+R2(s.upt)+'</td><td class="r" style="color:#9ca3af;">'+(kt.upt||'—')+'</td>'+
       '<td class="r '+nc+'">'+( needed>0?L(needed)+'/d':'✓')+'</td></tr>';
@@ -1841,22 +1860,24 @@ function renderDaywiseLY(el){
 function renderMTD(){
   var f=[...filtered].sort(function(a,b){return(b.pct||0)-(a.pct||0);});
   var dL=Math.max(0,totalDays-(f[0]&&f[0].daysCount||0));
+  var ck=document.getElementById('cv-key-mtd');if(ck)ck.innerHTML=convKey();
   document.getElementById('b-mtd').innerHTML=f.map(function(s){
     var kt=s.kpiTargets||{};
     var bP=kt.bills?Math.round(s.mtdBills/kt.bills*100):null;
     var wP=kt.walkIns?Math.round(s.mtdWalkIns/kt.walkIns*100):null;
-    var cP=kt.conversion&&s.convActual?Math.round(s.convActual/kt.conversion*100):null;
+    var cAvg=storeConvAvg(s);
+    var cP=kt.conversion&&cAvg?Math.round(cAvg/kt.conversion*100):null;
     var aP=kt.abv&&s.abv?Math.round(s.abv/kt.abv*100):null;
     var uP=kt.upt&&s.upt?Math.round(s.upt/kt.upt*100):null;
     var gap=Math.max(0,s.target-s.mtdSales),needed=dL>0?Math.round(gap/dL):0;
     var daily=s.daysCount>0?Math.round(s.mtdSales/s.daysCount):0;
     var nc=needed>daily*1.5?'rv':needed>daily*1.1?'av':'gv';
-    return'<tr style="cursor:pointer;" onclick="openDrill(\''+s.code+'\')">'+
+    return'<tr class="'+convCls(cAvg,kt.conversion)+'" style="cursor:pointer;" onclick="openDrill(\''+s.code+'\')">'+
       '<td style="font-weight:700;color:#3b82f6;">'+s.code+'</td><td>'+s.rm+'</td><td>'+s.cm+'</td>'+
       '<td class="r">'+L(s.target)+'</td><td class="r" style="font-weight:600;">'+L(s.mtdSales)+'</td><td class="r '+pc(s.pct||0)+'">'+( s.pct||0)+'%</td>'+
       '<td class="r">'+N(s.mtdBills)+'</td><td class="r" style="color:#9ca3af;">'+(kt.bills?N(kt.bills):'—')+'</td><td class="r '+(bP!==null?pc(bP):'')+'">'+( bP!==null?bP+'%':'—')+'</td>'+
       '<td class="r">'+N(s.mtdWalkIns)+'</td><td class="r" style="color:#9ca3af;">'+(kt.walkIns?N(kt.walkIns):'—')+'</td><td class="r '+(wP!==null?pc(wP):'')+'">'+( wP!==null?wP+'%':'—')+'</td>'+
-      '<td class="r '+(cP!==null?pc(cP):'')+'">'+( s.convActual||0)+'%</td><td class="r" style="color:#9ca3af;">'+(kt.conversion?kt.conversion+'%':'—')+'</td>'+
+      '<td class="r '+(cP!==null?pc(cP):'')+'">'+(cAvg==null?'—':cAvg+'%')+'</td><td class="r" style="color:#9ca3af;">'+(kt.conversion?kt.conversion+'%':'—')+'</td>'+
       '<td class="r '+(aP!==null?pc(aP):'')+'">'+L(s.abv||0)+'</td><td class="r" style="color:#9ca3af;">'+(kt.abv?L(kt.abv):'—')+'</td>'+
       '<td class="r '+(uP!==null?pc(uP):'')+'">'+R2(s.upt)+'</td><td class="r" style="color:#9ca3af;">'+(kt.upt||'—')+'</td>'+
       '<td class="r">'+N(s.mtdSoldQty)+'</td><td class="r '+nc+'">'+( needed>0?L(needed)+'/d':'✓')+'</td></tr>';
@@ -3580,10 +3601,11 @@ function renderBrief(){
       (tP.length?'<div style="font-size:11px;color:var(--text2);"><b>Products:</b> '+tP.slice(0,3).map(function(x){return lossEsc(x[0])+' ('+x[1]+')';}).join(', ')+'</div>':''))+'</div>';
   // Store table
   rows.sort(function(a,b){return (b.dp==null?-1:b.dp)-(a.dp==null?-1:a.dp);});
-  h+='<div class="sh"><span class="sh-t">Stores — '+lossEsc(dlbl)+'</span><div class="sh-l"></div><button class="dl" onclick="dlT(\'t-brief\',\'MorningBrief\')">&#8595; CSV</button></div><div class="tw"><table id="t-brief"><thead><tr>'+
+  h+='<div class="sh"><span class="sh-t">Stores — '+lossEsc(dlbl)+' '+convKey()+'</span><div class="sh-l"></div><button class="dl" onclick="dlT(\'t-brief\',\'MorningBrief\')">&#8595; CSV</button></div><div class="tw"><table id="t-brief"><thead><tr>'+
     ['Store','CM','Day sales','% day tgt','Sales LY','vs LY','Walk-ins','W-ins LY','Bills','Conv%','Conv tgt','ABV','UPT','Loss','Top loss reason','MTD ach%','Proj%','Need/day'].map(function(t,k){return '<th'+(k>1&&k!==14?' class="r"':'')+' onclick="srt(\'t-brief\','+k+')">'+t+'</th>';}).join('')+'</tr></thead><tbody>'+
     rows.map(function(r){var gr=r.ly&&r.v?(r.v/r.ly-1)*100:null,nu=r.v>0&&!r.w;
-      return '<tr style="cursor:pointer;'+(nu?'background:#fef2f2;':'')+'" onclick="openDrill(\''+r.s.code+'\')"'+(nu?' title="Walk-ins not updated"':'')+'><td style="font-weight:700;color:#3b82f6;">'+r.code+(nu?' <span style="color:#dc2626;">&#9888;</span>':'')+'</td><td style="font-size:11px;">'+lossEsc(r.s.cm||'')+'</td>'+
+      var cvc=nu?'':convCls(r.mw?Math.round(r.mbc/r.mw*1000)/10:null,r.ct);   // row colour = MTD conversion vs target
+      return '<tr class="'+cvc+'" style="cursor:pointer;'+(nu?'background:#fef2f2;':'')+'" onclick="openDrill(\''+r.s.code+'\')"'+(nu?' title="Walk-ins not updated"':cvc?' title="MTD conversion '+(r.mw?Math.round(r.mbc/r.mw*1000)/10:'')+'% vs target '+r.ct+'%"':'')+'><td style="font-weight:700;color:#3b82f6;">'+r.code+(nu?' <span style="color:#dc2626;">&#9888;</span>':'')+'</td><td style="font-size:11px;">'+lossEsc(r.s.cm||'')+'</td>'+
         '<td class="r" style="font-weight:600;">'+(r.v?L(r.v):'—')+'</td><td class="r '+(r.dp==null||!r.v?'':pc(Math.round(r.dp)))+'">'+(r.v?bPct(r.dp):'—')+'</td>'+
         '<td class="r" style="color:var(--text3);">'+(r.ly?L(r.ly):'—')+'</td><td class="r '+(gr==null?'':gr>=0?'gv':'rv')+'">'+bGr(gr)+'</td>'+
         (nu?'<td class="r" style="color:#dc2626;font-weight:700;white-space:nowrap;">Not updated</td>':'<td class="r">'+(r.w||'—')+'</td>')+'<td class="r" style="color:var(--text3);">'+(r.lw||'—')+'</td><td class="r">'+(r.b||'—')+'</td>'+
