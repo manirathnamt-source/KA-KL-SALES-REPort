@@ -2156,11 +2156,55 @@ function lossISO(v){
   if(v==null||v==='')return '';
   var m=String(v).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);   // typed dd/mm/yyyy
   if(m){var y=+m[3];if(y<100)y+=2000;return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);}
+  var t=String(v).trim().match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/);   // dd-Mon-yy, e.g. 01-Apr-26
+  if(t){var mo=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(t[2].toLowerCase())+1,yy=+t[3];if(yy<100)yy+=2000;if(mo)return yy+'-'+('0'+mo).slice(-2)+'-'+('0'+t[1]).slice(-2);}
   var d=new Date(v);if(isNaN(d))return '';
   d=new Date(d.getTime()+19800000);   // sheet dates arrive as IST midnight in UTC
   return d.toISOString().slice(0,10);
 }
 function lossFetchJSON(url){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+// ── Audit conversion: the store-level conversion tab in the Loss-of-Sale sheet ──
+// Layout: Store Name "(CODE)", then per day Date | Walk-Ins | Bills | Conversion, then Overall columns.
+// The tab name isn't fixed, so candidates are tabs named for the month and/or "conversion"/"audit";
+// the first whose dates fall in the month wins.
+var AUDIT_CONV={};   // month -> {tab, by:{code:{w,b,days:[{w,b}]}}} | {err} | {busy:true}
+function auditCands(m){
+  var full={JAN:'january',FEB:'february',MAR:'march',APR:'april',MAY:'may',JUN:'june',JUL:'july',AUG:'august',SEP:'september',OCT:'october',NOV:'november',DEC:'december'}[m]||'';
+  return (LOSS_TABS||[]).map(function(n){var l=n.toLowerCase().replace(/\s+/g,' ').trim(),s=0;
+      if(l.indexOf('loss of sale data')===0)return null;
+      if(l.indexOf(m.toLowerCase())>=0||(full&&l.indexOf(full)>=0))s+=2;
+      if(/conv|audit|walk/.test(l))s+=1;
+      return s?{n:n,s:s}:null;}).filter(Boolean).sort(function(a,b){return b.s-a.s;}).map(function(x){return x.n;}).slice(0,6);
+}
+function auditParse(d,m){
+  var H=((d&&d.headers)||[]).map(function(h){return String(h).trim().toLowerCase();});
+  var sc=H.indexOf('store name');if(sc<0)sc=H.indexOf('outlet name');
+  var blocks=[];for(var i=0;i<H.length-2;i++){if(H[i]==='date'&&/walk/.test(H[i+1])&&/bill/.test(H[i+2]))blocks.push(i);}
+  if(sc<0||!blocks.length)return null;
+  var ym=FY_YM[m],pre=ym?(ym[0]+'-'+(ym[1]<10?'0':'')+ym[1]):'',map=lossNameMap(),by={},hit=0;
+  ((d&&d.rows)||[]).forEach(function(r){
+    var nm=String(r[sc]||'').trim(),code=(nm.match(/\(([A-Z0-9]{4,8})\)\s*$/)||[])[1]||map[nm.replace(/\s*\([^)]*\)\s*$/,'').toUpperCase()];
+    if(!code)return;var o={w:0,b:0,days:[]};
+    blocks.forEach(function(c){var iso=lossISO(r[c]);if(!iso||(pre&&iso.slice(0,7)!==pre))return;hit++;
+      var w=+r[c+1]||0,b=+r[c+2]||0;o.days[+iso.slice(8)-1]={w:w,b:b};o.w+=w;o.b+=b;});
+    by[code.toUpperCase()]=o;});
+  return hit?by:null;   // no dates in this month → wrong tab
+}
+function auditEnsure(m){
+  var url=lossURL();if(!url||AUDIT_CONV[m])return;
+  AUDIT_CONV[m]={busy:true};
+  var tabsP=LOSS_TABS?Promise.resolve():lossFetchJSON(url+'?list=tabs').then(function(d){LOSS_TABS=((d&&d.tabs)||[]).map(function(t){return t.name||t;});});
+  tabsP.then(function(){
+    var c=auditCands(m);
+    function next(k){
+      if(k>=c.length){AUDIT_CONV[m]={err:'no conversion tab for '+m+' found in the Loss of Sale sheet (tabs: '+(LOSS_TABS||[]).join(', ')+')'};lossDrillReopen();return;}
+      lossFetchJSON(url+'?sheet='+encodeURIComponent(c[k])).then(function(d){var by=auditParse(d,m);
+        if(by){AUDIT_CONV[m]={tab:c[k],by:by};lossDrillReopen();}else next(k+1);
+      }).catch(function(){next(k+1);});
+    }
+    next(0);
+  }).catch(function(e){AUDIT_CONV[m]={err:'could not list the sheet tabs ('+(e&&e.message||e)+')'};lossDrillReopen();});
+}
 // After a background load, reopen the store pop-up that asked for it (so its Loss of Sale column fills in)
 function lossDrillReopen(){renderBrief();var c=window._drillWait;if(!c)return;window._drillWait=null;if(document.getElementById('store-modal'))openDrill(c);}
 function lossEnsure(force){
@@ -2729,6 +2773,14 @@ function openDrill(code){
   else if(LOSS_ERR[activeSheet])lossMsg='Loss of Sale failed to load ('+LOSS_ERR[activeSheet]+') — press Refresh in the Loss of Sale tab.';
   else{lossMsg='Loading Loss of Sale… this table refreshes when it arrives (about 20–30 s).';window._drillWait=code;if(!LOSS_BUSY[activeSheet])lossEnsure(true);}   // load (or wait for the load in progress), then reopen
   var lossTd=function(n,st){return '<td style="'+st+(n?'color:#dc2626;font-weight:700;':'color:var(--text3);')+'">'+(n==null?'—':n||'·')+'</td>';};
+  // Audit conversion (Loss of Sale sheet's conversion tab: audited walk-ins and bills)
+  var AU=AUDIT_CONV[activeSheet],auS=null,auMsg='';
+  if(AU&&AU.by){auS=AU.by[cu]||null;if(!auS)auMsg='Audit conversion: '+cu+' is not in the "'+lossEsc(AU.tab)+'" tab.';}
+  else if(AU&&AU.err)auMsg='Audit conversion: '+lossEsc(AU.err)+'.';
+  else if(!lossURL())auMsg='Audit conversion comes from the Loss of Sale sheet — connect it in the Loss of Sale tab.';
+  else{auMsg='Loading audit conversion from the Loss of Sale sheet…';window._drillWait=code;auditEnsure(activeSheet);}
+  var auTd=function(a,st){if(!a||!a.w)return '<td style="'+st+'color:var(--text3);">—</td>';var c=Math.round(a.b/a.w*1000)/10;
+    return '<td style="'+st+'font-weight:600;'+(kt.conversion?(c>=kt.conversion?'color:var(--green);':'color:var(--red);'):'')+'" title="'+a.b+' bills ÷ '+a.w+' audited walk-ins">'+c+'%</td>';};
   var T={s:0,ls:0,b:0,w:0,lw:0,q:0,lsE:0,lwE:0};
   var tdS='padding:4px 8px;text-align:right;font-size:11px;font-family:monospace;border-bottom:1px solid var(--border);white-space:nowrap;';
   function gr(ty,ly){if(!ly||!ty)return'<td style="'+tdS+'color:var(--text3);">—</td>';var g=Math.round((ty-ly)/ly*100);return'<td style="'+tdS+'font-weight:600;color:'+(g>=0?'var(--green)':'var(--red)')+';">'+(g>=0?'+':'')+g+'%</td>';}
@@ -2747,7 +2799,7 @@ function openDrill(code){
       '<td style="'+tdS+'color:'+col+';font-size:10px;">'+(v?p+'%':'')+'</td>'+
       (hasW?'<td style="'+tdS+'color:var(--text3);">'+(lw||'—')+'</td><td style="'+tdS+'">'+(w||'—')+'</td>'+lossTd(lossDay?(lossDay[i]||0):null,tdS)+gr(w,lw):lossTd(lossDay?(lossDay[i]||0):null,tdS))+
       '<td style="'+tdS+'">'+(b||'—')+'</td>'+
-      (hasW?'<td style="'+tdS+cvc+'">'+(cv==null?'—':cv+'%')+'</td>':'')+
+      (hasW?'<td style="'+tdS+cvc+'">'+(cv==null?'—':cv+'%')+'</td>':'')+auTd(auS&&auS.days[i],tdS)+
       '<td style="'+tdS+'">'+(abv?LA(abv):'—')+'</td>'+
       (hasQ?'<td style="'+tdS+'">'+(upt==null?'—':upt.toFixed(2))+'</td>':'')+
     '</tr>';
@@ -2756,7 +2808,7 @@ function openDrill(code){
   var dayHead='<tr style="background:var(--surface2);position:sticky;top:0;z-index:1;">'+
     '<th style="'+thS+'text-align:left;">Day</th><th style="'+thS+'">Sales LY</th><th style="'+thS+'">Sales TY</th><th style="'+thS+'">Growth</th><th style="'+thS+'">% Day Tgt</th>'+
     (hasW?'<th style="'+thS+'">W-ins LY</th><th style="'+thS+'">W-ins TY</th><th style="'+thS+'" title="Loss-of-sale entries logged">Loss of Sale</th><th style="'+thS+'">Growth</th>':'<th style="'+thS+'" title="Loss-of-sale entries logged">Loss of Sale</th>')+
-    '<th style="'+thS+'">Bills</th>'+(hasW?'<th style="'+thS+'">Conv%</th>':'')+'<th style="'+thS+'">ABV</th>'+(hasQ?'<th style="'+thS+'">UPT</th>':'')+'</tr>';
+    '<th style="'+thS+'">Bills</th>'+(hasW?'<th style="'+thS+'">Conv%</th>':'')+'<th style="'+thS+'color:#7c3aed;" title="From the Loss of Sale sheet: bills ÷ audited walk-ins">Audit Conv%</th>'+'<th style="'+thS+'">ABV</th>'+(hasQ?'<th style="'+thS+'">UPT</th>':'')+'</tr>';
   var tfS='padding:6px 8px;text-align:right;font-size:11px;font-family:monospace;border-top:2px solid var(--border);white-space:nowrap;';
   var tCv=T.w?Math.round(T.b/T.w*1000)/10:null,tAbv=T.b?Math.round(T.s/T.b):null,tUpt=T.b&&T.q?Math.round(T.q/T.b*100)/100:null;
   function gf(ty,ly){if(!ly||!ty)return'<td style="'+tfS+'">—</td>';var g=Math.round((ty-ly)/ly*100);return'<td style="'+tfS+'color:'+(g>=0?'var(--green)':'var(--red)')+';">'+(g>=0?'+':'')+g+'%</td>';}
@@ -2764,7 +2816,7 @@ function openDrill(code){
     '<td style="'+tfS+'text-align:left;font-family:inherit;">MTD</td>'+
     '<td style="'+tfS+'color:var(--text3);">'+Lm(T.lsE)+'</td><td style="'+tfS+'color:'+pcc(ap)+';">'+Lm(T.s)+'</td>'+gf(T.s,T.lsE)+'<td style="'+tfS+'color:'+pcc(ap)+';">'+ap+'%</td>'+
     (hasW?'<td style="'+tfS+'color:var(--text3);">'+Nm(T.lwE)+'</td><td style="'+tfS+'">'+Nm(T.w)+'</td>'+lossTd(lossTot,tfS)+gf(T.w,T.lwE):lossTd(lossTot,tfS))+
-    '<td style="'+tfS+'">'+Nm(T.b)+'</td>'+(hasW?'<td style="'+tfS+'">'+(tCv==null?'—':tCv+'%')+'</td>':'')+
+    '<td style="'+tfS+'">'+Nm(T.b)+'</td>'+(hasW?'<td style="'+tfS+'">'+(tCv==null?'—':tCv+'%')+'</td>':'')+auTd(auS,tfS)+
     '<td style="'+tfS+'">'+(tAbv?LA(tAbv):'—')+'</td>'+(hasQ?'<td style="'+tfS+'">'+(tUpt==null?'—':tUpt.toFixed(2))+'</td>':'')+'</tr>';
 
   // Build modal
@@ -2827,6 +2879,10 @@ function openDrill(code){
       '</table>'+
     '</div>'+
     (lossMsg?'<div style="font-size:11px;color:var(--text2);margin-top:6px;">'+lossMsg+'</div>':'')+
+    (auS&&auS.w?'<div style="font-size:12px;margin-top:8px;padding:8px 12px;border:1px solid #ddd6fe;background:#f5f3ff;border-radius:8px;color:#4c1d95;"><b>Audit conversion MTD: '+(Math.round(auS.b/auS.w*1000)/10)+'%</b> ('+Nm(auS.b)+' bills ÷ '+Nm(auS.w)+' audited walk-ins)'+
+      ' · Dashboard: '+(tCv==null?'—':tCv+'%')+' ('+Nm(T.b)+' ÷ '+Nm(T.w)+')'+(kt.conversion?' · Target: '+kt.conversion+'%':'')+
+      '<span style="color:#6d28d9;opacity:.8;"> — source: Loss of Sale sheet, tab "'+lossEsc(AU.tab)+'"</span></div>':
+      (auMsg?'<div style="font-size:11px;color:var(--text2);margin-top:6px;">'+auMsg+'</div>':''))+
     '</div>'; // end padding
 
   m.appendChild(inner);
