@@ -618,7 +618,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
 
 <div class="panel" id="panel-tasks">
   <div class="sh">
-    <span class="sh-t">&#9989; Open Tasks (store visit findings)</span>
+    <span class="sh-t">&#9989; Follow-up Tasks</span>
     <div class="sh-l"></div>
     <button class="dl" onclick="loadTasks()" id="tk-load-btn">&#8635; Refresh</button>
     <button class="dl" onclick="tkToggleAdd()">+ Add task</button>
@@ -634,6 +634,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
     <input id="tk-a-store" list="tk-stores" placeholder="Store (optional for CM-wide tasks)" style="flex:1 1 200px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
     <select id="tk-a-cm" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"><option value="">CM of the store</option><option value="ALL">All CMs (one copy each)</option><option>Ambarish</option><option>Mudassir</option><option>Kanagarathinam</option><option>Azra</option></select>
     <select id="tk-a-dept" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"></select>
+    <label style="font-size:11px;color:var(--text2);font-weight:600;">Follow-up <input id="tk-a-due" type="date" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"></label>
     <input id="tk-a-issue" placeholder="What was identified" style="flex:2 1 220px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
     <input id="tk-a-task" placeholder="Task / expectation" style="flex:2 1 220px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
     <button class="dl" onclick="tkAdd()">Save task</button>
@@ -657,7 +658,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
     <th onclick="srt('t-tasks',3)">Department</th>
     <th onclick="srt('t-tasks',4)">What was identified</th>
     <th onclick="srt('t-tasks',5)">Task / expectation</th>
-    <th onclick="srt('t-tasks',6)">Days open</th>
+    <th onclick="srt('t-tasks',6)">Follow-up</th>
     <th>Status</th>
   </tr></thead><tbody id="b-tasks"></tbody></table></div>
 </div>
@@ -4290,7 +4291,8 @@ function renderTasks(){
   var pend=all.filter(function(t){return t.status==='Pending';});
   document.getElementById('tk-kpis').innerHTML=[
     {l:'Pending',v:pend.length,s:'open tasks'},
-    {l:'Over 7 days',v:pend.filter(function(t){return tkDays(t.date)>7;}).length,s:'pending too long'},
+    {l:'Overdue',v:pend.filter(function(t){return t.due<todayISO();}).length,s:'follow-up date passed'},
+    {l:'Due today',v:pend.filter(function(t){return t.due===todayISO();}).length,s:'follow up today'},
     {l:'Closed',v:all.filter(function(t){return t.status==='Closed';}).length,s:'done'},
     {l:'Stores',v:Object.keys(pend.reduce(function(a,t){a[t.store]=1;return a;},{})).length,s:'with pending tasks'}
   ].concat((tkData.cms||[]).map(function(c){return {l:c,v:pend.filter(function(t){return t.cm===c;}).length,s:'pending'};})).map(function(c){return'<div class="kc"><div class="kl">'+c.l+'</div><div class="kv">'+c.v+'</div><div class="ks">'+c.s+'</div></div>';}).join('');
@@ -4304,15 +4306,16 @@ function renderTasks(){
   csel.value=cms.indexOf(ccur)>=0?ccur:'';
   var q=(document.getElementById('tk-q').value||'').toLowerCase();
   var rows=all.filter(function(t){return (!tkFilter||t.status===tkFilter)&&(!sel.value||t.store===sel.value)&&(!csel.value||t.cm===csel.value)&&(!q||(t.store+' '+t.dept+' '+t.issue+' '+t.task).toLowerCase().indexOf(q)>=0);});
-  rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.row-b.row;});
+  rows.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:a.row-b.row;});
   body.innerHTML=rows.map(function(t){
-    var days=tkDays(t.date),closed=t.status==='Closed',pending=t.status==='Pending';
-    var dc=pending&&days>7?'color:var(--red);font-weight:700;':'';
+    var closed=t.status==='Closed',pending=t.status==='Pending',t0=todayISO();
+    var dc=pending&&t.due<t0?'color:var(--red);font-weight:700;':pending&&t.due===t0?'color:var(--amber);font-weight:700;':'';
+    var dl=hesc(tkFmt(t.due))+(pending&&t.due<t0?' (overdue)':pending&&t.due===t0?' (today)':'');
     var btn=pending?'<button class="dl" style="background:var(--green);color:#fff;border-color:var(--green);" '+(tkBusy[t.row]?'disabled':'')+' onclick="tkSet('+t.row+',\'close\')">Close</button>'
       :closed?'<span style="color:var(--green);font-weight:600;font-size:11px;">Closed '+hesc(tkFmt(t.closedOn))+'</span> <button class="dl" '+(tkBusy[t.row]?'disabled':'')+' onclick="tkSet('+t.row+',\'reopen\')">Reopen</button>'
       :'<span style="color:var(--text3);font-size:11px;">'+hesc(t.status)+'</span>';
-    return '<tr><td>'+hesc(tkFmt(t.date))+'</td><td style="font-weight:600;">'+hesc(t.store)+'</td><td style="color:var(--purple);font-weight:600;">'+hesc(t.cm)+'</td><td>'+hesc(t.dept)+'</td><td>'+hesc(t.issue)+'</td><td style="color:var(--text2);">'+hesc(t.task)+'</td><td style="'+dc+'">'+(pending?days:'')+'</td><td>'+btn+'</td></tr>';
-  }).join('')||nd(8,tkFilter==='Pending'?'No pending tasks':'No tasks here');
+    return '<tr><td>'+hesc(tkFmt(t.date))+'</td><td style="font-weight:600;">'+hesc(t.store)+'</td><td style="color:var(--purple);font-weight:600;">'+hesc(t.cm)+'</td><td>'+hesc(t.dept)+'</td><td>'+hesc(t.issue)+'</td><td style="color:var(--text2);">'+hesc(t.task)+'</td><td style="'+dc+'">'+dl+'</td><td>'+btn+'</td></tr>';
+  }).join('')||nd(8,tkFilter==='Pending'?'No pending follow-ups':'No tasks here');
 }
 function tkSet(row,action){
   var url=tkURL();if(!url){tkSetup();return;}
@@ -4329,9 +4332,10 @@ function tkAdd(){
   var v=function(id){return document.getElementById(id).value.trim();};
   if(!v('tk-a-issue')){setTkInfo('Write what was identified','wrn');return;}
   if(!v('tk-a-store')&&!v('tk-a-cm')){setTkInfo('Pick a store or a CM','wrn');return;}
+  if(!v('tk-a-due')){setTkInfo('Pick a follow-up date','wrn');return;}
   var pin=tkPin();if(!pin)return;
-  jfetch(url,null,'add',{pin:pin,cm:v('tk-a-cm'),store:v('tk-a-store'),dept:v('tk-a-dept'),issue:v('tk-a-issue'),task:v('tk-a-task')})
-    .then(function(r){['tk-a-store','tk-a-issue','tk-a-task','tk-a-cm'].forEach(function(id){document.getElementById(id).value='';});tkToggleAdd();setTkInfo('✅ Task added'+(r&&r.count>1?' for '+r.count+' CMs':''),'ok');loadTasks();})
+  jfetch(url,null,'add',{pin:pin,cm:v('tk-a-cm'),due:v('tk-a-due'),store:v('tk-a-store'),dept:v('tk-a-dept'),issue:v('tk-a-issue'),task:v('tk-a-task')})
+    .then(function(r){['tk-a-store','tk-a-issue','tk-a-task','tk-a-cm','tk-a-due'].forEach(function(id){document.getElementById(id).value='';});tkToggleAdd();setTkInfo('✅ Task added'+(r&&r.count>1?' for '+r.count+' CMs':''),'ok');loadTasks();})
     .catch(function(e){setTkInfo('❌ '+e.message,'err');});
 }
 
