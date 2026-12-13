@@ -339,10 +339,7 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
   <div class="tab" onclick="showTab('l2l',this)">&#128200; L2L</div>
   <div class="tab" onclick="showTab('lr',this)">&#128202; Loss of Sale</div>
     <div class="tab" onclick="showTab('ytd',this)">&#128337; YTD</div>
-<div class="tab warn" onclick="showTab('kpialerts',this)">&#9888; KPI Alerts</div>
-  <div class="tab danger" onclick="showTab('audit',this)">&#128270; Audit</div>
-  <div class="tab" onclick="showTab('category',this)">&#128142; Category</div>
-  <div class="tab" onclick="showTab('visits',this)">&#128694; Store Visits</div>
+  <div class="tab" onclick="showTab('tasks',this)">&#9989; Tasks</div>
   <div class="tab" onclick="showTab('brief',this)">&#9728; Morning Brief</div>
   <div class="tab" onclick="showTab('rmkpi',this)">&#127919; RM / CM KPI H2</div>
 </div>
@@ -617,6 +614,52 @@ tr.ft td { background: var(--surface2); font-weight: 700; border-top: 2px solid 
     <th onclick="srt('t-vis',4)">Counterpart</th>
     <th onclick="srt('t-vis',5)">Status</th>
   </tr></thead><tbody id="b-vis"></tbody></table></div>
+</div>
+
+<div class="panel" id="panel-tasks">
+  <div class="sh">
+    <span class="sh-t">&#9989; Open Tasks (store visit findings)</span>
+    <div class="sh-l"></div>
+    <button class="dl" onclick="loadTasks()" id="tk-load-btn">&#8635; Refresh</button>
+    <button class="dl" onclick="tkToggleAdd()">+ Add task</button>
+    <button class="dl" onclick="tkSetup()">&#9881; Setup</button>
+    <button class="dl" onclick="dlT('t-tasks','Open_Tasks')">&#8595; CSV</button>
+  </div>
+  <div id="tk-setup" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <input id="tk-url" placeholder="Tasks script URL (leave blank for the default)" style="flex:1 1 320px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+    <input id="tk-pin" type="password" placeholder="PIN" style="width:90px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+    <button class="dl" onclick="tkSaveSetup()">Save</button>
+  </div>
+  <div id="tk-add" style="display:none;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <input id="tk-a-store" list="tk-stores" placeholder="Store (optional for CM-wide tasks)" style="flex:1 1 200px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+    <select id="tk-a-cm" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"><option value="">CM of the store</option><option value="ALL">All CMs (one copy each)</option><option>Ambarish</option><option>Mudassir</option><option>Kanagarathinam</option><option>Azra</option></select>
+    <select id="tk-a-dept" style="font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"></select>
+    <input id="tk-a-issue" placeholder="What was identified" style="flex:2 1 220px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+    <input id="tk-a-task" placeholder="Task / expectation" style="flex:2 1 220px;font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+    <button class="dl" onclick="tkAdd()">Save task</button>
+    <datalist id="tk-stores"></datalist>
+  </div>
+  <div id="tk-ibar" style="display:none;padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;"></div>
+  <div class="krow" id="tk-kpis"></div>
+  <div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;align-items:center;">
+    <span style="font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Show:</span>
+    <button data-f="Pending" class="wkbtn tk-fbtn active" onclick="tkSetFilter('Pending')">Pending</button>
+    <button data-f="Closed" class="wkbtn tk-fbtn" onclick="tkSetFilter('Closed')">Closed</button>
+    <button data-f="" class="wkbtn tk-fbtn" onclick="tkSetFilter('')">All</button>
+    <select id="tk-cm" onchange="renderTasks()" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"><option value="">All CMs</option></select>
+    <select id="tk-store" onchange="renderTasks()" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;"><option value="">All stores</option></select>
+    <input id="tk-q" oninput="renderTasks()" placeholder="Search" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit;">
+  </div>
+  <div class="tw"><table id="t-tasks"><thead><tr>
+    <th onclick="srt('t-tasks',0)">Date</th>
+    <th onclick="srt('t-tasks',1)">Store</th>
+    <th onclick="srt('t-tasks',2)">CM</th>
+    <th onclick="srt('t-tasks',3)">Department</th>
+    <th onclick="srt('t-tasks',4)">What was identified</th>
+    <th onclick="srt('t-tasks',5)">Task / expectation</th>
+    <th onclick="srt('t-tasks',6)">Days open</th>
+    <th>Status</th>
+  </tr></thead><tbody id="b-tasks"></tbody></table></div>
 </div>
 
 <!-- KPI ALERTS -->
@@ -3290,6 +3333,7 @@ function showTab(id,el){
   if(id==='rmkpi')rmkShow();
   if(id==='brief')renderBrief();
   if(id==='lr')renderLossReason();
+  if(id==='tasks'&&!tkData)loadTasks();
 }
 
 // ═══════════════════════════════════════════
@@ -4206,6 +4250,89 @@ function renderVisits(){
       '<td style="font-size:11px;color:var(--text2);">'+hesc(r.counterpart||'—')+'</td>'+
       '<td style="font-size:11px;color:var(--text2);">'+hesc(r.status||'—')+'</td></tr>';
   }).join('')||nd(6,'No visit plan for this date'+(visRole?' ('+visRole+' only)':''));
+}
+
+// ═══════════════════════════════════════════
+// OPEN TASKS — store visit findings, pending until closed
+// Backend: TasksScript.js (its own Apps Script web app) reading the
+// "RM Manirathnam" tab of Ops PoA & Visit Tracker - KA&KL.
+// ═══════════════════════════════════════════
+var tkData=null,tkFilter='Pending',tkBusy={};
+var TK_DEPTS=['SM Discussion','Store Operations','VM','Merch & Inventory','Projects','IT','HR & TA','Marketing','E-com & Omni','Training (L&D)','Audit & Loss Prevention','Team Coaching'];
+function tkGet(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+function tkPut(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+var TASKS_URL='https://script.google.com/macros/s/AKfycbxa7E7ye2-038sSeZ4PxMYRgtkR_ySd3bAU8lgEiki53Rq0Otz7cjnwqwS7wG5ZlfVG/exec';
+function tkURL(){return tkGet('ka_tasks_url').trim()||TASKS_URL;}
+function tkPin(){var p=tkGet('ka_tasks_pin');if(!p){setTkInfo('Enter the tasks PIN in ⚙ Setup, then try again','wrn');tkSetup();}return p;}
+function setTkInfo(msg,type){var el=document.getElementById('tk-ibar');if(!el)return;if(!msg){el.style.display='none';return;}
+  var c={ok:['var(--green-bg)','var(--green)'],err:['var(--red-bg)','var(--red)'],wrn:['var(--amber-bg)','var(--amber)'],inf:['var(--primary-bg)','var(--primary)']}[type||'inf'];
+  el.style.display='block';el.style.background=c[0];el.style.color=c[1];el.textContent=msg;}
+function tkSetup(){var b=document.getElementById('tk-setup');b.style.display=b.style.display==='flex'?'none':'flex';
+  document.getElementById('tk-url').value=tkURL();document.getElementById('tk-pin').value=tkGet('ka_tasks_pin');}
+function tkSaveSetup(){tkPut('ka_tasks_url',document.getElementById('tk-url').value.trim());tkPut('ka_tasks_pin',document.getElementById('tk-pin').value.trim());
+  document.getElementById('tk-setup').style.display='none';loadTasks();}
+function tkToggleAdd(){var b=document.getElementById('tk-add');b.style.display=b.style.display==='flex'?'none':'flex';}
+function tkDays(d){if(!d)return '';var p=d.split('-').map(Number);var t=new Date();t.setHours(0,0,0,0);return Math.round((t-new Date(p[0],p[1]-1,p[2]))/864e5);}
+function tkFmt(d){if(!d)return '';var p=d.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ /g,'-');}
+function loadTasks(){
+  var url=tkURL();
+  if(!url){setTkInfo('Click ⚙ Setup and paste the Tasks Apps Script URL and your PIN','wrn');tkSetup();renderTasks();return;}
+  var btn=document.getElementById('tk-load-btn');btn.disabled=true;btn.textContent='...';
+  jfetch(url,null,'tasks').then(function(r){btn.disabled=false;btn.textContent='↻ Refresh';tkData=r;setTkInfo('');renderTasks();})
+    .catch(function(e){btn.disabled=false;btn.textContent='↻ Refresh';setTkInfo('❌ '+e.message,'err');});
+}
+function tkSetFilter(f){tkFilter=f;document.querySelectorAll('.tk-fbtn').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-f')===f);});renderTasks();}
+function renderTasks(){
+  var body=document.getElementById('b-tasks');if(!body)return;
+  var dsel=document.getElementById('tk-a-dept');if(dsel&&!dsel.options.length)dsel.innerHTML=TK_DEPTS.map(function(d){return '<option>'+hesc(d)+'</option>';}).join('');
+  if(!tkData){body.innerHTML=nd(8,'Click ↻ Refresh to load tasks');document.getElementById('tk-kpis').innerHTML='';return;}
+  var all=tkData.tasks||[];
+  var pend=all.filter(function(t){return t.status==='Pending';});
+  document.getElementById('tk-kpis').innerHTML=[
+    {l:'Pending',v:pend.length,s:'open tasks'},
+    {l:'Over 7 days',v:pend.filter(function(t){return tkDays(t.date)>7;}).length,s:'pending too long'},
+    {l:'Closed',v:all.filter(function(t){return t.status==='Closed';}).length,s:'done'},
+    {l:'Stores',v:Object.keys(pend.reduce(function(a,t){a[t.store]=1;return a;},{})).length,s:'with pending tasks'}
+  ].concat((tkData.cms||[]).map(function(c){return {l:c,v:pend.filter(function(t){return t.cm===c;}).length,s:'pending'};})).map(function(c){return'<div class="kc"><div class="kl">'+c.l+'</div><div class="kv">'+c.v+'</div><div class="ks">'+c.s+'</div></div>';}).join('');
+  var stores=Object.keys(all.reduce(function(a,t){if(t.store)a[t.store]=1;return a;},{})).sort();
+  var sel=document.getElementById('tk-store'),cur=sel.value;
+  sel.innerHTML='<option value="">All stores</option>'+stores.map(function(s){return '<option>'+hesc(s)+'</option>';}).join('');
+  sel.value=stores.indexOf(cur)>=0?cur:'';
+  document.getElementById('tk-stores').innerHTML=stores.map(function(s){return '<option value="'+hesc(s)+'">';}).join('');
+  var csel=document.getElementById('tk-cm'),ccur=csel.value,cms=tkData.cms||[];
+  csel.innerHTML='<option value="">All CMs</option>'+cms.map(function(c){return '<option>'+hesc(c)+'</option>';}).join('');
+  csel.value=cms.indexOf(ccur)>=0?ccur:'';
+  var q=(document.getElementById('tk-q').value||'').toLowerCase();
+  var rows=all.filter(function(t){return (!tkFilter||t.status===tkFilter)&&(!sel.value||t.store===sel.value)&&(!csel.value||t.cm===csel.value)&&(!q||(t.store+' '+t.dept+' '+t.issue+' '+t.task).toLowerCase().indexOf(q)>=0);});
+  rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.row-b.row;});
+  body.innerHTML=rows.map(function(t){
+    var days=tkDays(t.date),closed=t.status==='Closed',pending=t.status==='Pending';
+    var dc=pending&&days>7?'color:var(--red);font-weight:700;':'';
+    var btn=pending?'<button class="dl" style="background:var(--green);color:#fff;border-color:var(--green);" '+(tkBusy[t.row]?'disabled':'')+' onclick="tkSet('+t.row+',\'close\')">Close</button>'
+      :closed?'<span style="color:var(--green);font-weight:600;font-size:11px;">Closed '+hesc(tkFmt(t.closedOn))+'</span> <button class="dl" '+(tkBusy[t.row]?'disabled':'')+' onclick="tkSet('+t.row+',\'reopen\')">Reopen</button>'
+      :'<span style="color:var(--text3);font-size:11px;">'+hesc(t.status)+'</span>';
+    return '<tr><td>'+hesc(tkFmt(t.date))+'</td><td style="font-weight:600;">'+hesc(t.store)+'</td><td style="color:var(--purple);font-weight:600;">'+hesc(t.cm)+'</td><td>'+hesc(t.dept)+'</td><td>'+hesc(t.issue)+'</td><td style="color:var(--text2);">'+hesc(t.task)+'</td><td style="'+dc+'">'+(pending?days:'')+'</td><td>'+btn+'</td></tr>';
+  }).join('')||nd(8,tkFilter==='Pending'?'No pending tasks':'No tasks here');
+}
+function tkSet(row,action){
+  var url=tkURL();if(!url){tkSetup();return;}
+  var pin=tkPin();if(!pin)return;
+  tkBusy[row]=1;renderTasks();
+  jfetch(url,null,action,{row:row,pin:pin}).then(function(){
+    var t=(tkData.tasks||[]).filter(function(x){return x.row===row;})[0];
+    if(t){t.status=action==='close'?'Closed':'Pending';t.closedOn=action==='close'?todayISO():'';}
+    delete tkBusy[row];setTkInfo(action==='close'?'✅ Task closed':'Task reopened','ok');renderTasks();
+  }).catch(function(e){delete tkBusy[row];setTkInfo('❌ '+e.message+(/PIN/.test(e.message)?' — check ⚙ Setup':''),'err');renderTasks();});
+}
+function tkAdd(){
+  var url=tkURL();if(!url){tkSetup();return;}
+  var v=function(id){return document.getElementById(id).value.trim();};
+  if(!v('tk-a-issue')){setTkInfo('Write what was identified','wrn');return;}
+  if(!v('tk-a-store')&&!v('tk-a-cm')){setTkInfo('Pick a store or a CM','wrn');return;}
+  var pin=tkPin();if(!pin)return;
+  jfetch(url,null,'add',{pin:pin,cm:v('tk-a-cm'),store:v('tk-a-store'),dept:v('tk-a-dept'),issue:v('tk-a-issue'),task:v('tk-a-task')})
+    .then(function(r){['tk-a-store','tk-a-issue','tk-a-task','tk-a-cm'].forEach(function(id){document.getElementById(id).value='';});tkToggleAdd();setTkInfo('✅ Task added'+(r&&r.count>1?' for '+r.count+' CMs':''),'ok');loadTasks();})
+    .catch(function(e){setTkInfo('❌ '+e.message,'err');});
 }
 
 // ═══════════════════════════════════════════
