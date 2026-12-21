@@ -1940,11 +1940,19 @@ function renderWK(kpi){
   var weeks=[[0,6],[7,13],[14,20],[21,99]];
   var wl=['W1 (1-7)','W2 (8-14)','W3 (15-21)','W4 (22+)'];
   function wSal(s,fi,ti){return(s.daySales||[]).slice(fi,Math.min(ti+1,(s.daySales||[]).length)).reduce(function(a,b){return a+b;},0);}
-  function wBil(s,fi,ti){var tot=wSal(s,0,99);return tot&&s.mtdBills?Math.round(s.mtdBills*wSal(s,fi,ti)/tot):0;}
-  function wWlk(s,fi,ti){var tot=wSal(s,0,99);return tot&&s.mtdWalkIns?Math.round(s.mtdWalkIns*wSal(s,fi,ti)/tot):0;}
-  function wConv(s,fi,ti){var b=wBil(s,fi,ti),w=wWlk(s,fi,ti);return w?Math.round(b/w*1000)/10:0;}
+  // Week sums from the day arrays. Only when a month has no day arrays are bills / walk-ins / qty
+  // estimated by spreading the month total by the week's sales share (that keeps every week's
+  // conversion, ABV and UPT equal to the month's, so it's a last resort).
+  function wArr(a,fi,ti){return a.slice(fi,Math.min(ti+1,a.length)).reduce(function(x,y){return x+(y||0);},0);}
+  function wSpread(s,tot,fi,ti){var all=wSal(s,0,99);return all&&tot?Math.round(tot*wSal(s,fi,ti)/all):0;}
+  function wBil(s,fi,ti){return s.dayBills?wArr(s.dayBills,fi,ti):wSpread(s,s.mtdBills,fi,ti);}
+  function wWlk(s,fi,ti){return s.dayWalkIns?wArr(s.dayWalkIns,fi,ti):wSpread(s,s.mtdWalkIns,fi,ti);}
+  function wQty(s,fi,ti){return s.dayQty?wArr(s.dayQty,fi,ti):wSpread(s,s.mtdSoldQty,fi,ti);}
+  // bills on days the store entered walk-ins (0 walk-ins = not updated), for conversion
+  function wBilC(s,fi,ti){if(!s.dayBills||!s.dayWalkIns)return wBil(s,fi,ti);var b=0;for(var d=fi;d<=Math.min(ti,s.dayBills.length-1);d++)if(s.dayWalkIns[d])b+=s.dayBills[d]||0;return b;}
+  function wConv(s,fi,ti){var b=wBilC(s,fi,ti),w=wWlk(s,fi,ti);return w?Math.round(b/w*1000)/10:0;}
   function wABV(s,fi,ti){var sal=wSal(s,fi,ti),b=wBil(s,fi,ti);return b?Math.round(sal/b):0;}
-  function wUPT(s,fi,ti){var tot=wSal(s,0,99),b=wBil(s,fi,ti);if(!tot||!b)return 0;return Math.round(s.mtdSoldQty*wSal(s,fi,ti)/(tot||1)/b*100)/100;}
+  function wUPT(s,fi,ti){var b=wBil(s,fi,ti);return b?Math.round(wQty(s,fi,ti)/b*100)/100:0;}
   var fns={sales:wSal,bills:wBil,walkIns:wWlk,conversion:wConv,abv:wABV,upt:wUPT};
   var fmts={sales:L,bills:N,walkIns:N,conversion:function(v){return v?v.toFixed(1)+'%':'—';},abv:function(v){return v?L(v):'—';},upt:function(v){return v?parseFloat(v).toFixed(2):'—';}};
   var lbls={sales:'Sales',bills:'Bills',walkIns:'Walk-ins',conversion:'Conversion%',abv:'ABV',upt:'UPT'};
@@ -1952,9 +1960,9 @@ function renderWK(kpi){
   var isRate=['conversion','abv','upt'].indexOf(kpi)>=0;
   // Region aggregate value for a store list over a day range (rate metrics aggregate, counts sum)
   function regionVal(list,fi,ti){
-    if(isRate){var ts2=0,tb=0,tw=0,tq=0;
-      list.forEach(function(s){ts2+=wSal(s,fi,ti);tb+=wBil(s,fi,ti);tw+=wWlk(s,fi,ti);var tot=wSal(s,0,99);if(tot&&s.mtdSoldQty)tq+=Math.round(s.mtdSoldQty*wSal(s,fi,ti)/(tot||1));});
-      if(kpi==='conversion')return tw?Math.round(tb/tw*1000)/10:0;
+    if(isRate){var ts2=0,tb=0,tbc=0,tw=0,tq=0;
+      list.forEach(function(s){ts2+=wSal(s,fi,ti);tb+=wBil(s,fi,ti);tbc+=wBilC(s,fi,ti);tw+=wWlk(s,fi,ti);tq+=wQty(s,fi,ti);});
+      if(kpi==='conversion')return tw?Math.round(tbc/tw*1000)/10:0;
       if(kpi==='abv')return tb?Math.round(ts2/tb):0;
       if(kpi==='upt')return tb?Math.round(tq/tb*100)/100:0;return 0;}
     return list.reduce(function(a,s){return a+fn(s,fi,ti);},0);
@@ -1977,8 +1985,8 @@ function renderWK(kpi){
   if(kpi==='all'){
     var KS=[{k:'sales',l:'Sales',rate:false,fm:L},{k:'bills',l:'Bills',rate:false,fm:N},{k:'walkIns',l:'Walk-ins',rate:false,fm:N},{k:'conversion',l:'Conv%',rate:true,fm:function(v){return v?v.toFixed(1)+'%':'—';}},{k:'abv',l:'ABV',rate:true,fm:function(v){return v?L(v):'—';}},{k:'upt',l:'UPT',rate:true,fm:function(v){return v?parseFloat(v).toFixed(2):'—';}}];
     function rVal(K,list,fi,ti){
-      if(K.rate){var ts2=0,tb=0,tw=0,tq=0;list.forEach(function(s){ts2+=wSal(s,fi,ti);tb+=wBil(s,fi,ti);tw+=wWlk(s,fi,ti);var tot=wSal(s,0,99);if(tot&&s.mtdSoldQty)tq+=Math.round(s.mtdSoldQty*wSal(s,fi,ti)/(tot||1));});
-        if(K.k==='conversion')return tw?Math.round(tb/tw*1000)/10:0;
+      if(K.rate){var ts2=0,tb=0,tbc=0,tw=0,tq=0;list.forEach(function(s){ts2+=wSal(s,fi,ti);tb+=wBil(s,fi,ti);tbc+=wBilC(s,fi,ti);tw+=wWlk(s,fi,ti);tq+=wQty(s,fi,ti);});
+        if(K.k==='conversion')return tw?Math.round(tbc/tw*1000)/10:0;
         if(K.k==='abv')return tb?Math.round(ts2/tb):0;
         if(K.k==='upt')return tb?Math.round(tq/tb*100)/100:0;return 0;}
       var fnK=fns[K.k]||wSal;return list.reduce(function(a,s){return a+fnK(s,fi,ti);},0);
